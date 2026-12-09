@@ -296,14 +296,15 @@ class _PlayerRow extends StatelessWidget {
                     style: appFont(14, weight: isYou ? 600 : 500),
                   ),
                 ),
-                if (isYou) ...[const SizedBox(width: 6), const YouPill()],
+                const SizedBox(width: 8),
+                Text(
+                  'Lv ${player.level}',
+                  style: appFont(12, weight: 500, color: AppColors.muted),
+                ),
+                if (isYou) ...[const SizedBox(width: 8), const YouPill()],
                 if (isHost) ...[const SizedBox(width: 6), const Tag('HOST')],
               ],
             ),
-          ),
-          Text(
-            'Lv ${player.level}',
-            style: appFont(12, weight: 500, color: AppColors.muted),
           ),
           if (onRemove != null)
             IconButton(

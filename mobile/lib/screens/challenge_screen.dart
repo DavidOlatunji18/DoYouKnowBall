@@ -131,7 +131,6 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                   const SizedBox(height: 14),
                   ChunkyButton(
                     label: 'Join room',
-                    color: AppColors.card,
                     loading: _joining,
                     onPressed: codeComplete && !_busy ? _join : null,
                   ),

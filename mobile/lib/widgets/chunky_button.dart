@@ -67,9 +67,11 @@ class _ChunkyButtonState extends State<ChunkyButton> {
             0,
           ),
           decoration: BoxDecoration(
+            // Disabled: a pale but solid version of the color. A see-through
+            // one would let the ink shadow show through and look dark grey.
             color: _enabled || widget.loading
                 ? widget.color
-                : widget.color.withValues(alpha: 0.5),
+                : Color.lerp(widget.color, AppColors.card, 0.6),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppColors.ink, width: 2),
             boxShadow: [
