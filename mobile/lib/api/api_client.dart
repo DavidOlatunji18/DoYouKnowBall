@@ -329,12 +329,18 @@ class Leaderboard {
 /// Talks to the Do You Know Ball? API. Attaches the saved JWT to every request
 /// and calls [onUnauthorized] when the server rejects it (expired or revoked),
 /// so the app can send the player back to log in.
+///
+/// Requests that are safe to send twice (reads, and logging in) are retried after
+/// [retryDelays] when the connection fails or the server errors. Azure briefly takes
+/// the database offline for maintenance, and a retry turns that into a slow load
+/// instead of an error.
 class ApiClient {
   ApiClient({
     required String baseUrl,
     required String? Function() token,
     void Function()? onUnauthorized,
     Dio? dio,
+    this.retryDelays = defaultRetryDelays,
   }) : _dio = dio ?? Dio() {
     _dio.options
       ..baseUrl = baseUrl
@@ -349,11 +355,27 @@ class ApiClient {
           if (jwt != null) options.headers['Authorization'] = 'Bearer $jwt';
           handler.next(options);
         },
-        onError: (error, handler) {
+        onError: (error, handler) async {
           // A 401 from /auth/* just means bad credentials; anywhere else the session is no good.
           final isAuthCall = error.requestOptions.path.startsWith('/auth/');
           if (error.response?.statusCode == 401 && !isAuthCall) {
             onUnauthorized?.call();
+          }
+
+          final options = error.requestOptions;
+          final attempt = options.extra[_attemptKey] as int? ?? 0;
+          if (attempt < retryDelays.length &&
+              _isSafeToRepeat(options) &&
+              _isTransient(error)) {
+            await Future<void>.delayed(retryDelays[attempt]);
+            options.extra[_attemptKey] = attempt + 1;
+            try {
+              // Goes through these interceptors again, so a further failure retries
+              // with the next delay before it lands here.
+              return handler.resolve(await _dio.fetch<dynamic>(options));
+            } on DioException catch (e) {
+              return handler.next(e);
+            }
           }
           handler.next(error);
         },
@@ -362,6 +384,35 @@ class ApiClient {
   }
 
   final Dio _dio;
+
+  /// How long to wait before each retry; one retry per entry.
+  final List<Duration> retryDelays;
+
+  static const defaultRetryDelays = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+  ];
+
+  static const _attemptKey = 'retryAttempt';
+
+  /// Reads change nothing, and logging in twice is harmless. Other writes are never
+  /// repeated: if the first one reached the server, a second could count an answer
+  /// twice or be refused as a duplicate.
+  static bool _isSafeToRepeat(RequestOptions options) =>
+      options.method == 'GET' || options.path == '/auth/login';
+
+  /// No answer at all, or the server failing while it waits for the database.
+  static bool _isTransient(DioException e) {
+    const connectionTypes = {
+      DioExceptionType.connectionError,
+      DioExceptionType.connectionTimeout,
+      DioExceptionType.receiveTimeout,
+    };
+    final status = e.response?.statusCode;
+    return connectionTypes.contains(e.type) ||
+        e.error is SocketException ||
+        (status != null && status >= 500);
+  }
 
   Future<AuthResult> register({
     required String email,

@@ -57,6 +57,9 @@ class TestApp {
       token: () => session.token,
       onUnauthorized: session.signOut,
       dio: Dio()..httpClientAdapter = adapter,
+      // Screens are tested against failures as they arrive; retries have their
+      // own tests in api_client_test.dart.
+      retryDelays: const [],
     );
   }
 

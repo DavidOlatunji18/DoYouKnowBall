@@ -9,12 +9,16 @@ void main() {
     FakeAdapter adapter, {
     String? token,
     void Function()? onUnauthorized,
+    List<Duration> retryDelays = const [],
   }) => ApiClient(
     baseUrl: 'http://api.test',
     token: () => token,
     onUnauthorized: onUnauthorized,
     dio: Dio()..httpClientAdapter = adapter,
+    retryDelays: retryDelays,
   );
+
+  const twoRetries = [Duration.zero, Duration.zero];
 
   test('login parses the token and user', () async {
     final adapter = FakeAdapter(
@@ -104,5 +108,97 @@ void main() {
         isA<ApiError>().having((e) => e.message, 'message', ApiError.network),
       ),
     );
+  });
+
+  test('a read that fails while the database restarts is retried', () async {
+    var calls = 0;
+    final adapter = FakeAdapter((request) {
+      calls++;
+      if (calls == 1) {
+        throw DioException.connectionTimeout(
+          requestOptions: request,
+          timeout: const Duration(seconds: 10),
+        );
+      }
+      if (calls == 2) {
+        return jsonResponse(500, {'error': 'Something went wrong.'});
+      }
+      return jsonResponse(200, [
+        {'id': 1, 'name': 'NFL'},
+      ]);
+    });
+
+    final sports = await client(adapter, retryDelays: twoRetries).sports();
+
+    expect(sports.single.name, 'NFL');
+    expect(adapter.requests, hasLength(3));
+  });
+
+  test('logging in is retried after a dropped connection', () async {
+    var calls = 0;
+    final adapter = FakeAdapter((request) {
+      if (++calls == 1) {
+        throw DioException.connectionError(
+          requestOptions: request,
+          reason: 'reset',
+        );
+      }
+      return jsonResponse(200, authJson());
+    });
+
+    final result = await client(
+      adapter,
+      retryDelays: twoRetries,
+    ).login(emailOrUsername: 'a@b.co', password: 'password123');
+
+    expect(result.token, 'jwt-token');
+    expect(adapter.requests, hasLength(2));
+  });
+
+  test('it gives up after the last retry', () async {
+    final adapter = FakeAdapter(
+      (request) => throw DioException.connectionError(
+        requestOptions: request,
+        reason: 'refused',
+      ),
+    );
+
+    final call = client(adapter, retryDelays: twoRetries).sports();
+
+    await expectLater(
+      call,
+      throwsA(
+        isA<ApiError>().having((e) => e.message, 'message', ApiError.network),
+      ),
+    );
+    expect(adapter.requests, hasLength(3));
+  });
+
+  test(
+    'a round is never submitted twice, even if the first try fails',
+    () async {
+      final adapter = FakeAdapter(
+        (request) => throw DioException.receiveTimeout(
+          requestOptions: request,
+          timeout: const Duration(seconds: 15),
+        ),
+      );
+
+      final call = client(adapter, retryDelays: twoRetries).submitGame('round');
+
+      await expectLater(call, throwsA(isA<ApiError>()));
+      expect(adapter.requests, hasLength(1));
+    },
+  );
+
+  test('a rejected request is not retried', () async {
+    final adapter = FakeAdapter(
+      (_) => jsonResponse(404, {'error': 'Not found'}),
+    );
+
+    final call = client(adapter, retryDelays: twoRetries).sports();
+
+    await expectLater(call, throwsA(isA<ApiError>()));
+    expect(adapter.requests, hasLength(1));
   });
 }
