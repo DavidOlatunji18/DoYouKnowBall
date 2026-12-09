@@ -1,9 +1,12 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Dykb.Api.Data;
 using Dykb.Api.Dtos;
 using Dykb.Api.Models;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -12,8 +15,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dykb.Api.Tests;
 
-/// <summary>Runs the real API in memory, backed by its own EF Core in-memory database.</summary>
-public class ApiFactory : WebApplicationFactory<Program>
+/// <summary>
+/// Runs the real API in memory, backed by its own EF Core in-memory database. Live games run at
+/// <paramref name="secondsPerQuestion"/>, with no pauses before or between questions.
+/// </summary>
+public class ApiFactory(double secondsPerQuestion = 30) : WebApplicationFactory<Program>
 {
     private readonly string _databaseName = $"dykb-tests-{Guid.NewGuid()}";
 
@@ -22,6 +28,9 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", "Server=unused-in-tests");
         builder.UseSetting("Jwt:Key", "integration-test-signing-key-at-least-32-bytes");
+        builder.UseSetting("LiveGame:SecondsPerQuestion", secondsPerQuestion.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("LiveGame:SecondsBetweenQuestions", "0");
+        builder.UseSetting("LiveGame:SecondsBeforeStart", "0");
 
         builder.ConfigureServices(services =>
         {
@@ -62,11 +71,29 @@ public class ApiFactory : WebApplicationFactory<Program>
     public async Task<HttpClient> CreateAuthenticatedClientAsync(string? displayName = null)
     {
         var client = CreateClient();
+        var auth = await RegisterAsync(client, displayName);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.Token);
+        return client;
+    }
+
+    public async Task<AuthResponse> RegisterAsync(HttpClient? client = null, string? displayName = null)
+    {
+        client ??= CreateClient();
         var response = await client.PostAsJsonAsync("/auth/register", new RegisterRequest(
             $"{Guid.NewGuid():N}@example.com", "hoops-and-dreams", displayName ?? $"player_{Guid.NewGuid():N}"[..19]));
         response.EnsureSuccessStatusCode();
-        var auth = await response.Content.ReadFromJsonAsync<AuthResponse>();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.Token);
-        return client;
+        return (await response.Content.ReadFromJsonAsync<AuthResponse>())!;
     }
+
+    /// <summary>A connection to the live game hub, signed in with <paramref name="token"/> (or none).</summary>
+    public HubConnection CreateHubConnection(string? token) =>
+        new HubConnectionBuilder()
+            .WithUrl(new Uri(Server.BaseAddress, "hubs/game"), o =>
+            {
+                // The in-memory test server only speaks plain HTTP, so long polling stands in for WebSockets.
+                o.HttpMessageHandlerFactory = _ => Server.CreateHandler();
+                o.Transports = HttpTransportType.LongPolling;
+                o.AccessTokenProvider = () => Task.FromResult(token);
+            })
+            .Build();
 }

@@ -2,6 +2,7 @@ using System.Text;
 using Dykb.Api.Data;
 using Dykb.Api.Dtos;
 using Dykb.Api.Infrastructure;
+using Dykb.Api.Live;
 using Dykb.Api.Models;
 using Dykb.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -35,6 +36,11 @@ builder.Services.AddScoped<QuizService>();
 builder.Services.AddScoped<GameService>();
 builder.Services.AddScoped<SeedLoader>();
 
+// Live head-to-head games: one room manager holds every room in memory.
+builder.Services.AddSignalR();
+builder.Services.Configure<LiveGameOptions>(builder.Configuration.GetSection(LiveGameOptions.Section));
+builder.Services.AddSingleton<RoomManager>();
+
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -54,6 +60,15 @@ builder.Services
         };
         options.Events = new JwtBearerEvents
         {
+            // Browsers can't add headers to a WebSocket, so the live game connection sends its
+            // token in the query string instead. Only accepted on the hub, never on the API.
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                    context.Token = token;
+                return Task.CompletedTask;
+            },
             OnChallenge = context =>
             {
                 context.HandleResponse();
@@ -69,7 +84,9 @@ builder.Services.AddAuthorizationBuilder()
 
 var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
-    options.AddDefaultPolicy(policy => policy.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod()));
+    // SignalR's browser client sends credentials when connecting, which CORS must allow explicitly.
+    options.AddDefaultPolicy(policy =>
+        policy.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 {
@@ -124,6 +141,7 @@ app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 app.MapControllers();
+app.MapHub<GameHub>("/hubs/game");
 
 app.Run();
 

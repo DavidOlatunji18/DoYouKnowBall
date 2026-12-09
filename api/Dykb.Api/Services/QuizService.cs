@@ -137,7 +137,7 @@ public class QuizService(AppDbContext db)
         return Shuffled(picked.ToArray(), random).Select(q => q.Id).ToList();
     }
 
-    private static T[] Shuffled<T>(T[] items, Random random)
+    internal static T[] Shuffled<T>(T[] items, Random random)
     {
         var copy = (T[])items.Clone();
         random.Shuffle(copy);

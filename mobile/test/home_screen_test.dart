@@ -148,7 +148,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('Challenge'));
       await settle(tester);
-      expect(find.text('friend.'), findsOneWidget);
+      expect(find.text('Join with a code'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Leaderboard'));
       await settle(tester);

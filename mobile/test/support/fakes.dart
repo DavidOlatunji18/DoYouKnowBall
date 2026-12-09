@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:dykb/api/api_client.dart';
 import 'package:dykb/auth/session.dart';
+import 'package:dykb/live/live_connection.dart';
 import 'package:dykb/main.dart';
 import 'package:dykb/screens/splash_screen.dart';
 import 'package:flutter/widgets.dart';
@@ -68,7 +69,58 @@ class TestApp {
   late final Session session;
   late final ApiClient api;
 
-  Widget build() => DykbApp(session: session, api: api);
+  /// The live game server, for head-to-head tests.
+  final live = FakeLiveConnection();
+
+  Widget build() =>
+      DykbApp(session: session, api: api, connectLive: () => live);
+}
+
+/// Stands in for the live game server. Hub calls go to [handler] (by method
+/// name); tests push server events with [emit].
+class FakeLiveConnection implements LiveConnection {
+  Object? Function(String method, List<Object> args) handler = (method, args) =>
+      null;
+  final calls = <(String, List<Object>)>[];
+  final _handlers = <String, void Function(Object?)>{};
+  void Function() _reconnected = () {};
+  void Function() _closed = () {};
+  bool started = false;
+  bool stopped = false;
+
+  /// Calls made to [method], newest last.
+  List<List<Object>> callsTo(String method) => [
+    for (final c in calls)
+      if (c.$1 == method) c.$2,
+  ];
+
+  /// Sends a server event to the app.
+  void emit(String event, Object? payload) => _handlers[event]?.call(payload);
+
+  void reconnect() => _reconnected();
+  void close() => _closed();
+
+  @override
+  Future<void> start() async => started = true;
+
+  @override
+  Future<void> stop() async => stopped = true;
+
+  @override
+  Future<Object?> invoke(String method, [List<Object> args = const []]) async {
+    calls.add((method, args));
+    return handler(method, args);
+  }
+
+  @override
+  void on(String event, void Function(Object? payload) handler) =>
+      _handlers[event] = handler;
+
+  @override
+  set onReconnected(void Function() callback) => _reconnected = callback;
+
+  @override
+  set onClosed(void Function() callback) => _closed = callback;
 }
 
 /// Runs a test on an iPhone-sized screen instead of the default 800x600 window.
