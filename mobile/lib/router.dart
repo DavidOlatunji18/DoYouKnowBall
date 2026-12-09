@@ -5,12 +5,13 @@ import 'auth/session.dart';
 import 'screens/app_shell.dart';
 import 'screens/auth_screen.dart';
 import 'screens/categories_screen.dart';
+import 'screens/challenge_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/leaderboard_screen.dart';
+import 'screens/live_room_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/quiz_screen.dart';
 import 'screens/splash_screen.dart';
-import 'screens/tab_screens.dart';
 import 'screens/welcome_screen.dart';
 
 const _signedOutRoutes = {'/welcome', '/signup', '/login'};
@@ -98,6 +99,7 @@ GoRouter createRouter(Session session) => GoRouter(
         ),
       ],
     ),
+    GoRoute(path: '/live', builder: (context, state) => const LiveRoomScreen()),
     GoRoute(
       path: '/play/:categoryId',
       builder: (context, state) {
