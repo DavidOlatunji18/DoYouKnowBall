@@ -79,6 +79,7 @@ class LobbyView extends StatelessWidget {
                   player: player,
                   isHost: player.userId == room.hostUserId,
                   isYou: player.userId == game.myId,
+                  removeSlot: isHost,
                   onRemove: isHost && player.userId != game.myId
                       ? () => _kick(context, player)
                       : null,
@@ -235,7 +236,14 @@ class _CategoryCard extends StatelessWidget {
             ),
           ),
           if (onChange != null)
-            TextButton(onPressed: onChange, child: const Text('Change')),
+            SizedBox(
+              width: 92,
+              child: ChunkyButton(
+                label: 'Change',
+                height: 40,
+                onPressed: onChange,
+              ),
+            ),
         ],
       ),
     );
@@ -247,12 +255,17 @@ class _PlayerRow extends StatelessWidget {
     required this.player,
     required this.isHost,
     required this.isYou,
+    required this.removeSlot,
     required this.onRemove,
   });
 
   final RoomPlayer player;
   final bool isHost;
   final bool isYou;
+
+  /// The host sees a remove button on every row but their own; their row
+  /// keeps the same space so the levels line up.
+  final bool removeSlot;
   final VoidCallback? onRemove;
 
   @override
@@ -272,17 +285,22 @@ class _PlayerRow extends StatelessWidget {
             isYou: isYou,
           ),
           const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              player.displayName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: appFont(14, weight: isYou ? 600 : 500),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    player.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: appFont(14, weight: isYou ? 600 : 500),
+                  ),
+                ),
+                if (isYou) ...[const SizedBox(width: 6), const YouPill()],
+                if (isHost) ...[const SizedBox(width: 6), const Tag('HOST')],
+              ],
             ),
           ),
-          if (isYou) ...[const SizedBox(width: 6), const YouPill()],
-          if (isHost) ...[const SizedBox(width: 6), const Tag('HOST')],
-          const Spacer(),
           Text(
             'Lv ${player.level}',
             style: appFont(12, weight: 500, color: AppColors.muted),
@@ -294,11 +312,11 @@ class _PlayerRow extends StatelessWidget {
               icon: const Icon(
                 Icons.close_rounded,
                 size: 20,
-                color: AppColors.muted,
+                color: AppColors.danger,
               ),
             )
           else
-            const SizedBox(width: 8),
+            SizedBox(width: removeSlot ? 48 : 8),
         ],
       ),
     );

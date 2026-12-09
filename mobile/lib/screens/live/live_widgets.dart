@@ -26,7 +26,7 @@ class PlayerAvatar extends StatelessWidget {
   /// Adds a green ring so the player can find themselves.
   final bool isYou;
 
-  /// A thicker double green ring, for the podium.
+  /// A thicker double green ring when it's you, for the podium.
   final bool doubleRing;
   final bool dimmed;
 
@@ -59,25 +59,31 @@ class PlayerAvatar extends StatelessWidget {
       ),
       child: Text(initial, style: funFont(size * 0.42, weight: 600)),
     );
-    if (isYou) {
+    // Everyone gets the ring's space (see-through unless it's you), so names
+    // and columns line up from row to row.
+    avatar = Container(
+      padding: EdgeInsets.all(doubleRing ? 2 : 2.5),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: isYou ? AppColors.green : Colors.transparent,
+          width: 2.5,
+        ),
+      ),
+      child: avatar,
+    );
+    if (doubleRing) {
       avatar = Container(
-        padding: EdgeInsets.all(doubleRing ? 2 : 2.5),
+        padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.green, width: 2.5),
+          border: Border.all(
+            color: isYou ? AppColors.correctMark : Colors.transparent,
+            width: 2,
+          ),
         ),
         child: avatar,
       );
-      if (doubleRing) {
-        avatar = Container(
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.correctMark, width: 2),
-          ),
-          child: avatar,
-        );
-      }
     }
     return ExcludeSemantics(child: avatar);
   }

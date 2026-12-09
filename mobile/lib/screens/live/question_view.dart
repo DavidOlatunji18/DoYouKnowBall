@@ -166,6 +166,7 @@ class _ClockState extends State<_Clock> with SingleTickerProviderStateMixin {
         if (widget.bar) {
           return ExcludeSemantics(
             child: Container(
+              width: double.infinity,
               height: 8,
               decoration: BoxDecoration(
                 color: AppColors.card,

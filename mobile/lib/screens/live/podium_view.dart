@@ -168,7 +168,7 @@ class _Step extends StatelessWidget {
             name: s.displayName,
             size: winner ? 54 : 44,
             isYou: isYou,
-            doubleRing: isYou,
+            doubleRing: true,
           ),
           const SizedBox(height: 6),
           if (isYou) ...[const YouPill(), const SizedBox(height: 3)],
@@ -241,16 +241,21 @@ class _RestRow extends StatelessWidget {
             isYou: isYou,
           ),
           const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              s.displayName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: appFont(14, weight: isYou ? 700 : 500),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    s.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: appFont(14, weight: isYou ? 700 : 500),
+                  ),
+                ),
+                if (isYou) ...[const SizedBox(width: 6), const YouPill()],
+              ],
             ),
           ),
-          if (isYou) ...[const SizedBox(width: 6), const YouPill()],
-          const Spacer(),
           Text('${s.points} pts', style: appFont(13.5, weight: 600)),
         ],
       ),

@@ -249,23 +249,43 @@ class _StandingRow extends StatelessWidget {
               isYou: isYou,
             ),
             const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                s.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: appFont(14, weight: isYou ? 700 : 500),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      s.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: appFont(14, weight: isYou ? 700 : 500),
+                    ),
+                  ),
+                  if (isYou) ...[const SizedBox(width: 6), const YouPill()],
+                ],
               ),
             ),
-            if (isYou) ...[const SizedBox(width: 6), const YouPill()],
-            const Spacer(),
-            if (s.gained > 0)
-              Text(
-                '+${s.gained}',
-                style: appFont(12, weight: 600, color: AppColors.correctMark),
+            SizedBox(
+              width: 40,
+              child: s.gained > 0
+                  ? Text(
+                      '+${s.gained}',
+                      textAlign: TextAlign.end,
+                      style: appFont(
+                        12,
+                        weight: 600,
+                        color: AppColors.correctMark,
+                      ),
+                    )
+                  : null,
+            ),
+            SizedBox(
+              width: 44,
+              child: Text(
+                '${s.points}',
+                textAlign: TextAlign.end,
+                style: appFont(14, weight: 600),
               ),
-            const SizedBox(width: 8),
-            Text('${s.points}', style: appFont(14, weight: 600)),
+            ),
             const SizedBox(width: 6),
             SizedBox(
               width: 16,

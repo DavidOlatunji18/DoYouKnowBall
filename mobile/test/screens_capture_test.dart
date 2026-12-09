@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
 import 'support/fakes.dart';
+import 'support/live_json.dart';
 
 final _outDir = Platform.environment['CAPTURE_DIR'];
 
@@ -247,5 +248,35 @@ void main() {
     await settleRequest(tester);
     await settleRequest(tester);
     await _shot(tester, '7-profile');
+
+    // Head-to-head: kobe24 hosts a room with shaq and duncan.
+    app.live.handler = (method, args) => roomJson(players: [me, shaq, duncan]);
+    await tester.tap(find.bySemanticsLabel('Challenge'));
+    await settle(tester);
+    await _shot(tester, '8-challenge');
+    await tester.enterText(find.byKey(const Key('room-code')), 'abc234');
+    await tester.pump();
+    await tester.tap(find.text('Join room'));
+    await settle(tester);
+    await _shot(tester, '9-lobby');
+
+    app.live.emit('QuestionStarted', questionJson());
+    await settle(tester);
+    await tester.tap(find.text('Tom Brady'));
+    app.live.emit('PlayersAnswered', {
+      'number': 1,
+      'userIds': [1, 3],
+      'waiting': 1,
+    });
+    await tester.pump();
+    await _shot(tester, '10-live-question');
+
+    app.live.emit('QuestionEnded', resultJson());
+    await settle(tester);
+    await _shot(tester, '11-standings');
+
+    app.live.emit('GameOver', gameOverJson());
+    await settle(tester);
+    await _shot(tester, '12-podium');
   }, skip: _outDir == null);
 }

@@ -43,6 +43,10 @@ jobs:
         # No offline caching: the default service worker keeps showing the old
         # version after a deploy, and the app needs the server anyway.
         run: flutter build web --release --pwa-strategy=none
+      - name: Clear old saved copies in browsers
+        # Swaps in a service worker that deletes the offline copy older visits
+        # saved, so those browsers load the new version (see the file's comments).
+        run: cp web_reset_service_worker.js build/web/flutter_service_worker.js
 
       - name: Publish to Azure Static Web Apps
         uses: Azure/static-web-apps-deploy@v1
